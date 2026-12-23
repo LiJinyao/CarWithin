@@ -34,9 +34,27 @@ struct DisplayViewArea: Equatable {
         return Rect(x: x, y: y, width: w, height: h)
     }
 
+    /// The CarPlay view declaration. With `fillsFrame`, maps and wallpaper cover the whole frame
+    /// and only the controls stay inside the margins.
+    func carPlayView(width: Int, height: Int, fillsFrame: Bool) -> [String: Any] {
+        func declare(_ rect: Rect) -> [String: Any] {
+            ["widthPixels": rect.width, "heightPixels": rect.height,
+             "originXPixels": rect.x, "originYPixels": rect.y]
+        }
+        var safe = declare(rect(width: width, height: height))
+        var view = fillsFrame ? declare(Self.full.rect(width: width, height: height)) : safe
+        safe["drawUIOutsideSafeArea"] = true
+        view["safeArea"] = safe
+        return view
+    }
+
     // Persisted output ID for the 800X Hard instrument, whose own bar covers the bottom 30 pixels.
     private static let kove800XHardOutputID = 46
     private static let cfmoto800NKAdvancedOutputID = 67
+    private static let cfmoto450CLCOutputID = 74
+
+    /// A round panel looks boxed in when the frame outside the margins stays black.
+    static func fillsFrame(output: Int) -> Bool { output == cfmoto450CLCOutputID }
 
     private static func key(_ output: Int, instrument: String?) -> String {
         "carPlayViewArea.\(output)" + (instrument.map { "." + $0 } ?? "")
@@ -46,6 +64,8 @@ struct DisplayViewArea: Equatable {
         switch output {
         case kove800XHardOutputID: return DisplayViewArea(bottom: 30)
         case cfmoto800NKAdvancedOutputID: return DisplayViewArea(top: 22)
+        // Measured on the vehicle: the speed and status bars cover the top and bottom, the round bezel the corners.
+        case cfmoto450CLCOutputID: return DisplayViewArea(left: 76, right: 76, top: 96, bottom: 96)
         default: return .full
         }
     }

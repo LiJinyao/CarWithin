@@ -106,6 +106,22 @@ final class ThinkerRideBLE {
                    && clc.pxcProfile.width == 544 && clc.pxcProfile.height == 512 && clc.pxcProfile.fps == 30
                    && clc.pxcProfile.pxcVariant == .cfmoto450CLC,
                    "450CL-C uses its own experimental 544x512 PXC preset")
+        let clcArea = DisplayViewArea.load(output: 74, defaults: defaults)
+        try expect(clcArea.rect(width: 544, height: 512) == .init(x: 76, y: 96, width: 392, height: 320),
+                   "450CL-C keeps controls inside the round panel and clear of the instrument bars")
+        let roundView = clcArea.carPlayView(width: 544, height: 512, fillsFrame: DisplayViewArea.fillsFrame(output: 74))
+        let roundSafe = roundView["safeArea"] as? [String: Any]
+        try expect(roundView["widthPixels"] as? Int == 544 && roundView["heightPixels"] as? Int == 512
+                   && roundView["originXPixels"] as? Int == 0 && roundView["originYPixels"] as? Int == 0
+                   && roundSafe?["widthPixels"] as? Int == 392 && roundSafe?["heightPixels"] as? Int == 320
+                   && roundSafe?["originXPixels"] as? Int == 76 && roundSafe?["originYPixels"] as? Int == 96
+                   && roundSafe?["drawUIOutsideSafeArea"] as? Bool == true,
+                   "450CL-C maps and wallpaper fill the frame around the safe area")
+        let boxedView = DisplayViewArea(bottom: 30).carPlayView(width: 592, height: 800,
+                                                                fillsFrame: DisplayViewArea.fillsFrame(output: 46))
+        try expect(boxedView["heightPixels"] as? Int == 770
+                   && (boxedView["safeArea"] as? [String: Any])?["heightPixels"] as? Int == 770,
+                   "other outputs keep the area outside their margins black")
         let nwt = MotorcycleProfile.nwt150Pro2025
         try expect(nwt.isExperimental && nwt.defaultAddress.isEmpty && nwt.pxcProfile.discoversEasyConn
                    && nwt.pxcProfile.width == 1024 && nwt.pxcProfile.height == 608

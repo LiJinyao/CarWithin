@@ -78,6 +78,8 @@ struct ReceiverConfiguration {
     var widthPhysicalMM = CarPlayInfo.defaultWidthPhysicalMM
     /// Where CarPlay draws inside the width×height frame; the rest stays black.
     var viewArea = DisplayViewArea.full
+    /// Maps and wallpaper cover the whole frame; `viewArea` then only bounds the controls.
+    var viewAreaFillsFrame = false
     var browserPerformance: BrowserPerformance = .auto
     var showTouches = false
     /// 仪表触屏回传触控到 CarPlay（PXC 媒体通道 cmdType 32）。

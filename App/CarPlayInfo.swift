@@ -29,10 +29,8 @@ enum CarPlayInfo {
     }
 
     static func build(_ config: ReceiverConfiguration) -> [String: Any] {
-        let drawn = config.viewArea.rect(width: config.width, height: config.height)
-        let area: [String: Any] = ["widthPixels": drawn.width, "heightPixels": drawn.height,
-                                   "originXPixels": drawn.x, "originYPixels": drawn.y]
-        var view = area; var safe = area; safe["drawUIOutsideSafeArea"] = true; view["safeArea"] = safe
+        let view = config.viewArea.carPlayView(width: config.width, height: config.height,
+                                               fillsFrame: config.viewAreaFillsFrame)
         let widthPhysical = config.widthPhysicalMM
         let heightPhysical = max(1, Int((Double(widthPhysical) * Double(config.height) / Double(config.width)).rounded()))
         let display: [String: Any] = ["uuid": displayID, "type": 110, "maxFPS": sanitizedFPS(config.maxFPS),
