@@ -14,6 +14,7 @@ enum MotorcycleProfile: String, CaseIterable {
     case cfmoto450MT, cfmoto450NK, cfmoto675NK, cfmoto800NKAdvanced
 
     case wuyangNWF150, storr500, vogeDS625X, wuyangNWZ150
+    case cfmoto450CLC
 
     enum Transport { case easyConn, yunmo, thinkerRide, shouqu, erya, kove24, kove450RRH264, kove800XEY }
     var transport: Transport {
@@ -49,7 +50,7 @@ enum MotorcycleProfile: String, CaseIterable {
             .kove650: "凯越 650", .qjSaisai600RS: "钱江 26 款赛 600RS 竞技版",
             .cfmoto450MT: "春风 450MT", .cfmoto450NK: "春风 450NK",
             .cfmoto675NK: "春风 675NK", .cfmoto800NKAdvanced: "春风 800NK Advanced",
-            .cfmoto500SR: "春风 500SR", .vogeSR150C: "无极 SR150C",
+            .cfmoto450CLC: "春风 450CL-C", .cfmoto500SR: "春风 500SR", .vogeSR150C: "无极 SR150C",
             .kove800XHard: "凯越 800X 硬汉", .kove800XEasyConn: "凯越 800X（23 款旅行版）", .kove800XTravel24: "凯越 800X（24 款旅行版）",
             .kove450R: "凯越 450R（曼岛一代）", .kove450RR: "凯越 450RR（曼岛二代）",
             .kove450RRHighPerf: "凯越 450RR 高性能版", .kove450RRManIsland2: "凯越 450RR 曼岛Ⅱ", .ufr150vvl: "豪爵 UFR150 VVL"]
@@ -116,7 +117,7 @@ enum MotorcycleProfile: String, CaseIterable {
         if self == .kove800XHard { return 592 }
         if self == .shouqu5JPEG { return 800 }
         if let shouquVideoSize { return shouquVideoSize.width }
-        switch self { case .kove800XEasyConn: return 448; case .kove800XTravel24: return 600; case .vogeSR150C: return 480; case .kove450RR, .kove450RRManIsland2: return 640; case .voge250RR, .sundiroNS125LA, .qjSaisai600RS, .cfmoto500SR, .kove450RRHighPerf: return 800; case .zongshenRT150E: return 480; case .shouqu: return 960; case .kove625X, .koveInstrument: return 640; case .moriniXCape1200: return 1024
+        switch self { case .cfmoto450CLC: return 544; case .kove800XEasyConn: return 448; case .kove800XTravel24: return 600; case .vogeSR150C: return 480; case .kove450RR, .kove450RRManIsland2: return 640; case .voge250RR, .sundiroNS125LA, .qjSaisai600RS, .cfmoto500SR, .kove450RRHighPerf: return 800; case .zongshenRT150E: return 480; case .shouqu: return 960; case .kove625X, .koveInstrument: return 640; case .moriniXCape1200: return 1024
         case .kove450Rally: return 1280; case .kove800X: return 600; case .ns150la: return 896; case .ns150gx25: return 1600; default: return 1280 }
     }
     var height: Int {
@@ -134,7 +135,7 @@ enum MotorcycleProfile: String, CaseIterable {
         if self == .kove800XHard { return 800 }
         if self == .shouqu5JPEG { return 480 }
         if let shouquVideoSize { return shouquVideoSize.height }
-        switch self { case .cfmoto500SR: return 386; case .kove800XEasyConn: return 832; case .kove800XTravel24: return 1024; case .vogeSR150C: return 800; case .kove450RR, .kove450RRManIsland2: return 352; case .kove650, .kove450R: return 640; case .voge250RR, .sundiroNS125LA, .qjSaisai600RS, .kove450RRHighPerf: return 480; case .zongshenRT150E: return 720; case .shouqu: return 416; case .kove625X, .koveInstrument: return 480; case .moriniXCape1200: return 464
+        switch self { case .cfmoto450CLC: return 512; case .cfmoto500SR: return 386; case .kove800XEasyConn: return 832; case .kove800XTravel24: return 1024; case .vogeSR150C: return 800; case .kove450RR, .kove450RRManIsland2: return 352; case .kove650, .kove450R: return 640; case .voge250RR, .sundiroNS125LA, .qjSaisai600RS, .kove450RRHighPerf: return 480; case .zongshenRT150E: return 720; case .shouqu: return 416; case .kove625X, .koveInstrument: return 480; case .moriniXCape1200: return 464
         case .kove450Rally: return 640; case .kove800X: return 1024; case .ns150la: return 768; case .ns150gx25: return 700; default: return 720 }
     }
     var shouquVideoSize: (width: Int, height: Int)? {
@@ -303,6 +304,9 @@ enum MotorcycleProfile: String, CaseIterable {
         case .qjSaisai600RS, .vogeDS625X:
             return .init(width: width, height: height, fps: 25, bitrate: 3_500_000,
                          label: title, discoversEasyConn: true, pxcVariant: .qj600RS)
+        case .cfmoto450CLC:
+            return .init(width: width, height: height, fps: fps, bitrate: 4_000_000,
+                         label: title, discoversEasyConn: true, pxcVariant: .cfmoto450CLC)
         case .cfmoto500SR:
             return .init(width: width, height: height, fps: 25, bitrate: 2_500_000,
                          label: title, discoversEasyConn: true, pxcVariant: .standardHeartbeat)

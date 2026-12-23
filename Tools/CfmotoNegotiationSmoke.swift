@@ -109,6 +109,10 @@ func cfmotoNegotiationSmoke() throws {
     precondition(mtxPortrait.replyPayload == Data([2, 0, 0, 0, 0xc0, 0x01, 0xe0, 0x02, 0]))
     precondition(PxcConnection.Variant.cfmoto800MTX.skipsEasyConnDiscovery && PxcConnection.Variant.cfmoto800MTX.sendsControlHeartbeat)
     precondition(!PxcConnection.Variant.standard.sendsControlHeartbeat && !PxcConnection.Variant.ns150la.sendsControlHeartbeat && !PxcConnection.Variant.ns150gx25.sendsControlHeartbeat)
+    // 450CL-C reports 544x512, fps=0, encoder=2, ext=1.
+    let clc = try PxcConnection.captureConfiguration(body(544, 512, 0) + Data(repeating: 0, count: 17) + Data([1]), variant: .cfmoto450CLC)
+    precondition(clc.size == .init(width: 544, height: 512, fps: 30))
+    precondition(clc.replyPayload == Data([2, 0, 0, 0, 0x20, 2, 0, 2, 1]))
     let mtxHD = try PxcConnection.captureConfiguration(body(720, 1280), variant: .cfmoto800MTX)
     precondition(mtxHD.size == .init(width: 720, height: 1280, fps: 30))
     for (rejectedBody, variant) in [(body(720, 1280), PxcConnection.Variant.standard),
@@ -659,6 +663,111 @@ func pxcPullSession(identity: TailingIdentity, variant: PxcConnection.Variant) t
     } else {
         try ns150gxExpect(try !connection.requestMirrorPage(), "unrelated PXC manual request")
     }
+}
+
+/// The round dashboard recreates its 10922 channels during a session, so closing one must not end the projection.
+func cfmoto450CLCSession(identity: TailingIdentity) throws {
+    let address = "127.0.0.1"
+    let probe = try TailingSocket.listening(localIP: address, port: 10930)
+    defer { probe.close() }
+    let phone = TailingPhoneInfo(package: "com.example.carwithin", versionCode: 30, model: "iPhone",
+                                 systemVersion: "18.0", width: 544, height: 512, rotation: 0)
+    let connection = PxcConnection(localIP: address, targetIP: address, phone: phone, dashboard: "春风 450CL-C",
+                                   identityProvider: { identity }, variant: .cfmoto450CLC,
+                                   heartbeatInterval: 0.25, log: { _ in })
+    defer { connection.close() }
+    let started = DispatchSemaphore(value: 0)
+    let startResult = NS150GXBox<Result<Void, Error>?>(nil)
+    DispatchQueue.global().async {
+        startResult.set(Result { try connection.start() })
+        started.signal()
+    }
+    let probeSocket = try acceptNS150GXProbe(probe, address: address)
+    defer { probeSocket.close() }
+    _ = try TailingProtocol.readControl { try probeSocket.readExactly($0, timeout: 2) }
+    try probeSocket.write(TailingProtocol.control(0x70000011, payload: TailingProtocol.json(["status": true])))
+
+    func connect(_ port: UInt16) throws -> TailingSocket {
+        let socket = try TailingSocket.create()
+        try socket.connect(localIP: address, remoteIP: address, port: port)
+        return socket
+    }
+    func request(_ socket: TailingSocket, _ command: UInt32, _ payload: Data = Data()) throws -> TailingProtocol.Control {
+        try socket.write(TailingProtocol.control(command, identifier: 42, payload: payload))
+        while true {
+            let reply = try TailingProtocol.readControl { try socket.readExactly($0, timeout: 2) }
+            if reply.command == 0x70000000 { continue }
+            try ns150gxExpect(reply.command == command + 1 && reply.identifier == 42,
+                              "450CL-C acknowledges 0x\(String(command, radix: 16)) with the request identifier")
+            return reply
+        }
+    }
+    func expectHeartbeat(_ socket: TailingSocket) throws {
+        let beat = try TailingProtocol.readControl { try socket.readExactly($0, timeout: 2) }
+        try ns150gxExpect(beat.command == 0x70000000 && beat.payload.isEmpty, "450CL-C proactive heartbeat")
+        try socket.write(TailingProtocol.control(0x70000001))
+    }
+
+    let control = try connect(10922)
+    defer { control.close() }
+    _ = try request(control, 0x10000)
+    let info = try TailingProtocol.object(request(control, 0x10010, TailingProtocol.json([
+        "HUName": "CFMOTO-TEST", "HUID": "CRCP-SIMULATED-HUID", "channel": "66660736"
+    ])).payload)
+    try ns150gxExpect((info["supportFunction"] as? Int) == 0, "450CL-C supportFunction 0")
+    let data = try connect(10922)
+    _ = try request(data, 0x20000)
+    for notification: UInt32 in [0x10470, 0x104a0, 0x103b0, 0x103a0, 0x10020] {
+        try ns150gxExpect(try request(data, notification, Data("{}".utf8)).payload.isEmpty, "450CL-C empty notification acknowledgement")
+    }
+    let clock = try TailingProtocol.object(request(data, 0x10450).payload)
+    try ns150gxExpect(clock["currentTimeZone"] != nil, "450CL-C clock reply")
+
+    let media = try connect(10921)
+    defer { media.close() }
+    var configuration = Data()
+    configuration.appendLE(UInt16(544)); configuration.appendLE(UInt16(512))
+    configuration.appendLE(UInt32(0)); configuration.appendLE(UInt32(2))
+    for (command, payload) in [(UInt16(16), configuration), (112, Data())] {
+        try media.write(TailingProtocol.auxiliary(command, token: 1, payload: payload))
+        let reply = try TailingProtocol.readAuxiliary { try media.readExactly($0, timeout: 2) }
+        try ns150gxExpect(reply.command == command + 1, "450CL-C media acknowledgement")
+    }
+    let video = try connect(10920)
+    defer { video.close() }
+    try ns150gxExpect(started.wait(timeout: .now() + 4) == .success, "450CL-C handshake completed")
+    try startResult.get()?.get()
+    try ns150gxExpect(connection.mediaSize == .init(width: 544, height: 512, fps: 30), "450CL-C negotiated size")
+
+    let sample = Data([0, 0, 0, 1, 0x65, 0x88])
+    func pullFrame() throws {
+        try video.write(TailingProtocol.auxiliary(114, token: 2))
+        try connection.waitForH264Request()
+        try connection.sendH264(sample, keyframe: true)
+        try ns150gxExpect(try video.readExactly(4 + sample.count, timeout: 2).suffix(sample.count) == sample, "450CL-C frame bytes")
+    }
+    try pullFrame()
+    try expectHeartbeat(control)
+    try expectHeartbeat(data)
+
+    data.close()
+    Thread.sleep(forTimeInterval: 0.6)
+    try connection.checkHealth()
+    let replacement = try connect(10922)
+    defer { replacement.close() }
+    _ = try request(replacement, 0x20000)
+    try expectHeartbeat(replacement)
+    try pullFrame()
+
+    video.close()
+    let deadline = Date().addingTimeInterval(2)
+    var detectedClose = false
+    while !detectedClose && Date() < deadline {
+        do { try connection.checkHealth(); Thread.sleep(forTimeInterval: 0.05) }
+        catch { detectedClose = true }
+    }
+    try ns150gxExpect(detectedClose, "450CL-C video close triggers reconnect")
+    print("PASS: 春风 450CL-C 544×512 协商、通知应答、保活、控制通道重建与视频断连感知")
 }
 
 func cfmoto800MTXSession(identity: TailingIdentity) throws {
